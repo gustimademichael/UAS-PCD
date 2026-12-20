@@ -218,26 +218,32 @@ const QT=[16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,5
 const CM=Array.from({length:8},(_,u)=>Array.from({length:8},(_,x)=>(u?1:Math.SQRT1_2)*.5*Math.cos((2*x+1)*u*Math.PI/16)));
 const tr=(b,inv)=>{const t=new Float64Array(64),o=new Float64Array(64),c=(j,k)=>inv?CM[j][k]:CM[k][j];for(let r=0;r<8;r++)for(let k=0;k<8;k++){let s=0;for(let j=0;j<8;j++)s+=b[r*8+j]*c(j,k);t[r*8+k]=s}for(let x=0;x<8;x++)for(let k=0;k<8;k++){let s=0;for(let j=0;j<8;j++)s+=t[j*8+x]*c(j,k);o[k*8+x]=s}return o};
 const ps=m=>m?(10*Math.log10(65025/m)).toFixed(2)+' dB':'∞';
-MODS.comp={t:'Pemampatan Citra',n:'Lossy: DCT + kuantisasi blok 8×8 (prinsip JPEG). Lossless: RLE dan Huffman. Diuji pada citra grayscale. Ukuran DCT adalah estimasi entropi koefisien, ukuran JPEG diukur dari encoder browser.',
+MODS.comp={t:'Pemampatan Citra',n:'Lossy: DCT + kuantisasi blok 8×8 (prinsip JPEG). Lossless: RLE dan Huffman. Diuji pada citra berwarna: DCT pada kanal Y, Cb, Cr (YCbCr); RLE dan Huffman pada piksel RGB. Ukuran DCT adalah estimasi entropi koefisien, ukuran JPEG diukur dari encoder browser.',
 ui(){return rng('q','Kualitas Q (JPEG dan kuantisasi)',5,95,1,50)},
-run(){const{width:w,height:h}=A,g=gray(A),n=w*h,Q=v('q'),sc=Q<50?5000/Q:200-2*Q,qt=QT.map(x=>Math.max(1,Math.min(255,Math.floor((x*sc+50)/100))));
-const rec=new Uint8Array(n),vis=new Uint8Array(n),cnt=new Float64Array(4200);let N=0,e=0;
-for(let by=0;by<h;by+=8)for(let bx=0;bx<w;bx+=8){const b=new Float64Array(64);for(let y=0;y<8;y++)for(let x=0;x<8;x++)b[y*8+x]=g[Math.min(h-1,by+y)*w+Math.min(w-1,bx+x)]-128;
-const F=tr(b),Z=F.map((c,i)=>Math.round(c/qt[i]));Z.forEach(z=>{cnt[z+2048]++;N++});const R=tr(Z.map((z,i)=>z*qt[i]),1);
-for(let y=0;y<8&&by+y<h;y++)for(let x=0;x<8&&bx+x<w;x++){const i=(by+y)*w+bx+x;rec[i]=cl(Math.round(R[y*8+x]+128));vis[i]=cl(Math.log2(1+Math.abs(F[y*8+x]))*32);e+=(rec[i]-g[i])**2}}
-let H=0;cnt.forEach(c=>{if(c){const p=c/N;H-=p*Math.log2(p)}});const ds=H*N/8;
-const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(G2I(g,w,h),0,0);const url=cv.toDataURL('image/jpeg',Q/100),js=Math.round((url.length-23)*.75);
-const rl=[];for(let i=0;i<n;){let j=i;while(j<n&&g[j]==g[i]&&j-i<255)j++;rl.push([g[i],j-i]);i=j}let ok=1,k=0;rl.forEach(([a,c])=>{for(let t=0;t<c;t++)if(g[k++]!=a)ok=0});
-const hg=hist(g),nd=[],ln=new Uint8Array(256);hg.forEach((f,s)=>f&&nd.push([f,[s]]));if(nd.length==1)ln[nd[0][1][0]]=1;
+run(){const{width:w,height:h,data:d}=A,n=w*h,Q=v('q'),sc=Q<50?5000/Q:200-2*Q,qt=QT.map(x=>Math.max(1,Math.min(255,Math.floor((x*sc+50)/100))));
+const ch=[0,1,2].map(()=>new Float64Array(n)),rc=[0,1,2].map(()=>new Float64Array(n)),vis=new Uint8Array(n);let ds=0;
+for(let i=0;i<n;i++){const R=d[4*i],G=d[4*i+1],B=d[4*i+2];ch[0][i]=.299*R+.587*G+.114*B;ch[1][i]=128-.168736*R-.331264*G+.5*B;ch[2][i]=128+.5*R-.418688*G-.081312*B}
+ch.forEach((f,c)=>{const cnt=new Float64Array(4200);let N=0;
+for(let by=0;by<h;by+=8)for(let bx=0;bx<w;bx+=8){const b=new Float64Array(64);for(let y=0;y<8;y++)for(let x=0;x<8;x++)b[y*8+x]=f[Math.min(h-1,by+y)*w+Math.min(w-1,bx+x)]-128;
+const F=tr(b),Z=F.map((v2,i)=>Math.round(v2/qt[i]));Z.forEach(z=>{cnt[z+2048]++;N++});const R=tr(Z.map((z,i)=>z*qt[i]),1);
+for(let y=0;y<8&&by+y<h;y++)for(let x=0;x<8&&bx+x<w;x++){const i=(by+y)*w+bx+x;rc[c][i]=R[y*8+x]+128;if(!c)vis[i]=cl(Math.log2(1+Math.abs(F[y*8+x]))*32)}}
+let H=0;cnt.forEach(q2=>{if(q2){const p=q2/N;H-=p*Math.log2(p)}});ds+=H*N/8});
+const rec=new ImageData(w,h);let e=0;
+for(let i=0;i<n;i++){const Y=rc[0][i],Cb=rc[1][i]-128,Cr=rc[2][i]-128,p=[Y+1.402*Cr,Y-.344136*Cb-.714136*Cr,Y+1.772*Cb];for(let k=0;k<3;k++){rec.data[4*i+k]=p[k];e+=(rec.data[4*i+k]-d[4*i+k])**2}rec.data[4*i+3]=255}
+const mse=e/(3*n),cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').putImageData(A,0,0);const url=cv.toDataURL('image/jpeg',Q/100),js=Math.round((url.length-23)*.75);
+const px=i=>d[4*i]|d[4*i+1]<<8|d[4*i+2]<<16,rl=[];for(let i=0;i<n;){let j=i;while(j<n&&j-i<255&&px(j)==px(i))j++;rl.push([px(i),j-i]);i=j}
+let ok=1,k=0;rl.forEach(([a,c])=>{for(let t=0;t<c;t++)if(px(k++)!=a)ok=0});
+const hg=new Float64Array(256),nd=[],ln=new Uint8Array(256);for(let i=0;i<n;i++)for(let c=0;c<3;c++)hg[d[4*i+c]]++;
+hg.forEach((f,s)=>f&&nd.push([f,[s]]));if(nd.length==1)ln[nd[0][1][0]]=1;
 while(nd.length>1){nd.sort((a,b)=>a[0]-b[0]);const[a,b]=nd.splice(0,2),m=a[1].concat(b[1]);m.forEach(s=>ln[s]++);nd.push([a[0]+b[0],m])}
-let bits=0;hg.forEach((f,s)=>bits+=f*ln[s]);const hs=Math.ceil(bits/8)+256,rs=rl.length*2;
-out([['Koefisien DCT (skala log)',G2I(vis,w,h),'Energi menumpuk di frekuensi rendah (pojok kiri atas tiap blok).'],
-['Lossy: DCT + kuantisasi Q='+Q,G2I(rec,w,h),'PSNR '+ps(e/n)+'. Detail frekuensi tinggi dibuang.'],
-['Lossy: JPEG browser Q='+Q,c=>{c.width=w;c.height=h;const i=new Image();i.onload=()=>{const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const gg=gray(x.getImageData(0,0,w,h));let s=0;for(let t=0;t<n;t++)s+=(gg[t]-g[t])**2;const el=$('#jp');if(el)el.textContent=ps(s/n)};i.src=url}],
-['Lossless: RLE dan Huffman',G2I(g,w,h),'Citra identik dengan grayscale asli (MSE = 0)'+(ok?', dekode RLE terverifikasi.':'.')]]);
-const kb=b=>(b/1024).toFixed(1)+' KB',row=(m,j,s,q)=>`<tr><td>${m}</td><td>${j}</td><td>${kb(s)}</td><td>${(n/s).toFixed(2)}×</td><td>${q}</td></tr>`;
+let bits=0;hg.forEach((f,s)=>bits+=f*ln[s]);const hs=Math.ceil(bits/8)+256,rs=rl.length*4,raw=n*3;
+out([['Koefisien DCT kanal Y (skala log)',G2I(vis,w,h),'Energi menumpuk di frekuensi rendah (pojok kiri atas tiap blok).'],
+['Lossy: DCT + kuantisasi Q='+Q,rec,'PSNR '+ps(mse)+'. Detail frekuensi tinggi dibuang.'],
+['Lossy: JPEG browser Q='+Q,c=>{c.width=w;c.height=h;const i=new Image();i.onload=()=>{const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const q3=x.getImageData(0,0,w,h).data;let s=0;for(let t=0;t<n;t++)for(let u=0;u<3;u++)s+=(q3[4*t+u]-d[4*t+u])**2;const el=$('#jp');if(el)el.textContent=ps(s/(3*n))};i.src=url}],
+['Lossless: RLE dan Huffman',A,'Citra identik dengan aslinya (MSE = 0)'+(ok?', dekode RLE terverifikasi.':'.')]]);
+const kb=b=>(b/1024).toFixed(1)+' KB',row=(m,j,s,q)=>`<tr><td>${m}</td><td>${j}</td><td>${kb(s)}</td><td>${(raw/s).toFixed(2)}\u00d7</td><td>${q}</td></tr>`;
 const t=document.createElement('div');t.className='card tb';t.style.gridColumn='1/-1';
-t.innerHTML='<div class="ch">Perbandingan ukuran dan kualitas</div><table><tr><th>Metode</th><th>Jenis</th><th>Ukuran</th><th>Rasio</th><th>Kualitas</th></tr>'+row('Asli (8 bit/piksel)','-',n,'-')+row('DCT + kuantisasi (estimasi)','Lossy',ds,ps(e/n))+row('JPEG (browser)','Lossy',js,'<span id="jp">...</span>')+row('RLE (nilai, panjang)','Lossless',rs,'Identik')+row('Huffman (+tabel 256 B)','Lossless',hs,'Identik')+'</table><p>Metode lossless sama sekali tidak mengubah piksel, tetapi rasionya kecil pada foto yang detailnya banyak. Metode lossy jauh lebih kecil dengan mengorbankan kualitas, sesuai nilai Q.</p>';$('#res').append(t)}};
+t.innerHTML='<div class="ch">Perbandingan ukuran dan kualitas</div><table><tr><th>Metode</th><th>Jenis</th><th>Ukuran</th><th>Rasio</th><th>Kualitas</th></tr>'+row('Asli (RGB, 24 bit/piksel)','-',raw,'-')+row('DCT + kuantisasi (estimasi)','Lossy',ds,ps(mse))+row('JPEG (browser)','Lossy',js,'<span id="jp">...</span>')+row('RLE (piksel RGB, panjang)','Lossless',rs,'Identik')+row('Huffman (+tabel 256 B)','Lossless',hs,'Identik')+'</table><p>Metode lossless tidak mengubah piksel sama sekali, tetapi rasionya kecil pada foto yang detailnya banyak. Metode lossy jauh lebih kecil dengan mengorbankan kualitas, sesuai nilai Q.</p>';$('#res').append(t)}};
 const NM={warna:'Konversi Warna',piksel:'Operasi Piksel',his:'Histogram',geo:'Transformasi Geometri',mor:'Morfologi Citra',comp:'Pemampatan (Bonus)'};
 $('#nav').innerHTML=Object.entries(NM).map(([k,t])=>`<button class="nv" data-k="${k}">${t}</button>`).join('');
 $('#nav').onclick=e=>e.target.dataset.k&&go(e.target.dataset.k);
