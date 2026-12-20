@@ -100,6 +100,8 @@ canvas{border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#0b0
 .tb th{background:none;color:#8e8e96;font:500 12px Inter,system-ui,sans-serif;border-bottom:1px solid rgba(255,255,255,.1);padding:8px 6px}.tb td{border-bottom:1px solid rgba(255,255,255,.06)}
 .ft{font-size:0;margin-top:56px;background:none;border-top:1px solid rgba(255,255,255,.08)}.ft::after{content:"© 2026 PixelLab · Pengolahan Citra Digital";font-size:13px;color:#6d6d74;letter-spacing:0}
 @media(max-width:1100px){nav{order:5;flex-basis:100%;justify-content:flex-start}}
+.br{margin-right:auto}nav{order:5;flex:0 0 100%;justify-content:center;flex-wrap:wrap;overflow:visible}
+main{overflow:hidden}main::before{height:3000px;background:radial-gradient(ellipse at 50% 0,rgba(255,106,43,.5),rgba(150,55,20,.25) 200px,#000 520px)}
 </style></head>
 <body><div class="app">
 <aside>
@@ -114,7 +116,7 @@ canvas{border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#0b0
 <h2 id="ttl"></h2><p class="mu" id="nt"></p>
 <div class="band"><i>😀</i><span>NPM 2517051003 · Fitur pilihan: Morfologi Citra</span></div>
 <section class="card" id="ctl" style="margin-top:22px"></section>
-<div class="card" id="empty"><b>Belum ada citra</b>Pilih file gambar dari perangkat Anda di panel kiri untuk mulai memproses.</div>
+<div class="card" id="empty"><b>Belum ada citra</b>Pilih file gambar lewat tombol oranye di bagian atas untuk mulai memproses.</div>
 <div class="grid" id="res"></div>
 <div class="ft">© 1999–2026 PIXELLAB • DIBUAT DENGAN ♥ DAN PIKSEL</div></main></div>
 <script>
@@ -179,8 +181,9 @@ else{const bd=Bi&&bdat(w,h);r=new ImageData(w,h);for(let i=0;i<d.length;i++)r.da
 out([[o[0],r,['add','sub','mul','div','and','or','xor'].includes(k)?(Bi?'Operand B: citra kedua':'Operand B: konstanta C'):'']])}},
 
 his:{t:'Histogram Citra',n:'Stretching meregangkan rentang intensitas. Matching memetakan CDF citra ke CDF referensi (citra kedua, atau distribusi Gaussian μ dan σ bila tidak ada).',
-ui(){return sel('m','Mode',[['gray','Histogram Grayscale'],['rgb','Histogram RGB'],['norm','Histogram Normalisasi'],['str','Histogram Stretching'],['mat','Histogram Matching']])+rng('c','Potong persentil (stretching)',0,5,.5,1)+rng('mu','μ target (tanpa citra kedua)',0,255,1,128)+rng('sg','σ target',5,100,1,45)},
+ui(){return sel('m','Mode',[['gray','Histogram Grayscale'],['rgb','Histogram RGB'],['norm','Histogram Normalisasi'],['str','Histogram Stretching'],['mat','Histogram Matching']])+rng('c','Potong persentil (stretching)',0,5,.5,1)+rng('mu','μ target: rata-rata kecerahan (matching)',0,255,1,128)+rng('sg','σ target: sebaran kontras (matching)',5,100,1,45)},
 run(){const{width:w,height:h,data:d}=A,g=gray(A),hg=hist(g),n=w*h,m=v('m');
+[['c',m=='str'],['mu',m=='mat'&&!Bi],['sg',m=='mat'&&!Bi]].forEach(([i,s])=>$('#'+i).parentElement.style.display=s?'':'none');
 if(m=='gray')return out([['Grayscale',G2I(g,w,h)],['Histogram grayscale',c=>dh(c,P(hg))]]);
 if(m=='rgb'){const ch=[0,1,2].map(j=>{const a=new Float64Array(256);for(let i=0;i<n;i++)a[d[4*i+j]]++;return a});return out([['Histogram RGB',c=>dh(c,[{h:ch[0],c:'rgba(239,68,68,.55)'},{h:ch[1],c:'rgba(34,197,94,.55)'},{h:ch[2],c:'rgba(59,130,246,.55)'}])]])}
 if(m=='norm'){const pn=hg.map(x=>x/n);return out([['Histogram ternormalisasi p(k) dan CDF',c=>dh(c,P(pn),1),'p maksimum = '+Math.max(...pn).toFixed(4)+'. Garis oranye adalah CDF.']])}
